@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - QR Generator{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Color Gradient Samples -->
+    <div class="bg-white shadow rounded-lg p-6">
+        <h2 class="text-xl font-bold text-gray-900 mb-4">Color Gradient Samples</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {% for name, colors in gradients.items() %}
+            <div class="text-center">
+                <div class="mb-2">
+                    <img src="{{ url_for('static', filename='qr_codes/sample_' + name + '.png') }}" 
+                         alt="{{ name.title() }} Sample" 
+                         class="h-24 w-24 mx-auto object-contain border rounded-lg shadow-sm"
+                         onerror="this.style.display='none'">
+                </div>
+                <div class="gradient-preview mx-auto mb-1" 
+                     style="background: radial-gradient(circle, {{ colors.center }}, {{ colors.edge }});"></div>
+                <span class="text-xs font-medium text-gray-700 capitalize">{{ name }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Create New QR Code Form -->
+    <div class="bg-white shadow rounded-lg p-6">
+        <h2 class="text-xl font-bold text-gray-900 mb-4">Create New QR Code</h2>
+        
+        <form action="{{ url_for('admin_create_qr') }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label for="destination_url" class="block text-sm font-medium text-gray-700">Destination URL</label>
+                <input type="url" id="destination_url" name="destination_url" required
+                       class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+            </div>
+            
+            <div>
+                <label for="gradient_color" class="block text-sm font-medium text-gray-700">Gradient</label>
+                <select id="gradient_color" name="gradient_color" 
+                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    {% for name in gradients.keys() %}
+                    <option value="{{ name }}">{{ name.title() }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div>
+                <label for="logo" class="block text-sm font-medium text-gray-700">Logo (Optional)</label>
+                <input type="file" id="logo" name="logo" accept="image/*"
+                       class="mt-1 block w-full text-sm text-gray-500">
+            </div>
+            
+            <div class="md:col-span-3">
+                <button type="submit" 
+                        class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+                    Create QR Code
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- QR Codes List -->
+    <div class="bg-white shadow rounded-lg p-6">
+        <h2 class="text-xl font-bold text-gray-900 mb-4">Manage QR Codes</h2>
+        
+        {% if qr_codes %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Preview</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Destination URL</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Scans</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for qr in qr_codes %}
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <img src="{{ url_for('static', filename='qr_codes/' + qr[0] + '.png') }}" 
+                                 alt="QR Preview" class="h-16 w-16 object-contain">
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-mono">{{ qr[0] }}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center space-x-2">
+                                <input type="text" id="url-{{ qr[0] }}" value="{{ qr[1] }}" 
+                                       class="flex-1 text-sm border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <button onclick="updateURL('{{ qr[0] }}')" 
+                                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2 py-1 rounded">
+                                    Update
+                                </button>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ qr[4] }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ qr[5][:10] }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                            <a href="{{ url_for('download_qr', qr_id=qr[0]) }}" 
+                               class="text-green-600 hover:text-green-900">Download</a>
+                            <form action="{{ url_for('admin_delete_qr', qr_id=qr[0]) }}" method="POST" class="inline">
+                                <button type="submit" onclick="return confirm('Are you sure?')"
+                                        class="text-red-600 hover:text-red-900">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-gray-500 text-center py-8">No QR codes created yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function updateURL(qrId) {
+    const urlInput = document.getElementById('url-' + qrId);
+    const newUrl = urlInput.value;
+    
+    fetch(`/admin/update/${qrId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `destination_url=${encodeURIComponent(newUrl)}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('URL updated successfully!');
+        } else {
+            alert('Error updating URL: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error updating URL');
+    });
+}
+</script>
+{% endblock %}
